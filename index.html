@@ -82,7 +82,7 @@
     if (player && player.loadVideoById) player.loadVideoById(id);
     else {
       document.getElementById('frame').src =
-        'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
+        'https://www.youtube-nocookie.com/embed/' + id + '?' + (q.has('mini') ? 'autoplay=1&mute=1&' : 'autoplay=1&') + 'rel=0&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
       frameLoaded = true;
     }
     renderQueue();
