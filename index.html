@@ -40,7 +40,7 @@
     <label>Qualidade
       <select id="quality">
         <option value="">Automática</option>
-        <option value="hd720">720p (leve)</option>
+        <option value="hd720" selected>720p (leve)</option>
         <option value="large">480p (bem leve)</option>
       </select>
     </label>
@@ -51,11 +51,6 @@
 </div>
 <script>
   const q = new URLSearchParams(location.search);
-  if (q.has('embed')) {
-    const st2 = document.createElement('style');
-    st2.textContent = '#pip{display:none!important}';
-    document.head.appendChild(st2);
-  }
   if (q.has('mini')) {
     document.body.style.padding = '0';
     const st = document.createElement('style');
@@ -73,6 +68,23 @@
   let currentTheme = q.get('theme') || '';
   let player = null;
   let frameLoaded = false;
+  // Qualidade leve por padrão (720p) para não travar a imagem em
+  // notebook com gráfico integrado; a escolha fica guardada e é
+  // reaplicada a cada vídeo da fila, não só ao primeiro.
+  const qualitySelect = document.getElementById('quality');
+  try {
+    const savedQuality = localStorage.getItem('bolhaQuality');
+    if (savedQuality !== null) qualitySelect.value = savedQuality;
+  } catch (_) {}
+  let qualityAppliedFor = '';
+  function desiredQuality() { return qualitySelect.value || ''; }
+  function applyQuality() {
+    const wanted = desiredQuality();
+    if (wanted && player && player.setPlaybackQuality) {
+      player.setPlaybackQuality(wanted);
+      qualityAppliedFor = currentId;
+    }
+  }
 
   function visibleQueue() {
     if (!document.getElementById('sameTheme').checked || !currentTheme) return queue;
@@ -86,10 +98,17 @@
     document.getElementById('title').textContent = '🌙 ' + (title || 'Bolha Pessoal');
     document.title = title || 'Bolha Pessoal — Player';
     document.getElementById('external').href = 'https://www.youtube.com/watch?v=' + id;
-    if (player && player.loadVideoById) player.loadVideoById(id);
-    else {
+    qualityAppliedFor = '';
+    if (player && player.loadVideoById) {
+      const wanted = desiredQuality();
+      if (wanted) player.loadVideoById({ videoId: id, suggestedQuality: wanted });
+      else player.loadVideoById(id);
+    } else {
+      const wanted = desiredQuality();
       document.getElementById('frame').src =
-        'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
+        'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&enablejsapi=1' +
+        (wanted ? '&vq=' + encodeURIComponent(wanted) : '') +
+        '&origin=' + encodeURIComponent(location.origin);
       frameLoaded = true;
     }
     renderQueue();
@@ -123,8 +142,10 @@
   document.getElementById('next').addEventListener('click', () => step(1));
   document.getElementById('prev').addEventListener('click', () => step(-1));
   document.getElementById('sameTheme').addEventListener('change', renderQueue);
-  document.getElementById('quality').addEventListener('change', (e) => {
-    if (player && e.target.value && player.setPlaybackQuality) player.setPlaybackQuality(e.target.value);
+  qualitySelect.addEventListener('change', () => {
+    try { localStorage.setItem('bolhaQuality', desiredQuality()); } catch (_) {}
+    qualityAppliedFor = '';
+    applyQuality();
   });
   document.getElementById('pip').addEventListener('click', () => {
     // Janela flutuante de verdade: página https normal em janela popup,
@@ -140,8 +161,11 @@
   window.onYouTubeIframeAPIReady = function () {
     // Anexa a API ao iframe que já está tocando, sem recarregar o vídeo.
     player = new YT.Player('frame', {
-      events: { onReady: (e) => { e.target.unMute(); e.target.setVolume(100); if (e.target.setPlaybackQuality) e.target.setPlaybackQuality('hd720'); e.target.playVideo(); },
+      events: { onReady: (e) => { e.target.unMute(); e.target.setVolume(100); applyQuality(); e.target.playVideo(); },
         onStateChange: (e) => {
+        // O YouTube pode voltar pra automática ao trocar de vídeo;
+        // reaplica a qualidade escolhida uma vez por vídeo.
+        if (e.data === YT.PlayerState.PLAYING && qualityAppliedFor !== currentId) applyQuality();
         if (e.data === YT.PlayerState.ENDED && document.getElementById('autoNext').checked) step(1);
       } }
     });
