@@ -114,8 +114,28 @@
     if (player && e.target.value && player.setPlaybackQuality) player.setPlaybackQuality(e.target.value);
   });
   document.getElementById('pip').addEventListener('click', async () => {
-    try { await document.getElementById('frame').requestPictureInPicture(); }
-    catch (_) { alert('O navegador não deixou abrir o miniplayer daqui. Clique com o botão direito duas vezes no vídeo e escolha Miniplayer/Picture-in-picture.'); }
+    const frame = document.getElementById('frame');
+    try {
+      if (window.documentPictureInPicture) {
+        const pipWindow = await window.documentPictureInPicture.requestWindow({ width: 640, height: 380 });
+        pipWindow.document.body.style.margin = '0';
+        pipWindow.document.body.style.background = '#000';
+        const holder = document.createElement('div');
+        holder.id = 'pipHolder';
+        frame.parentNode.insertBefore(holder, frame);
+        pipWindow.document.body.appendChild(frame);
+        frame.style.width = '100vw'; frame.style.height = '100vh';
+        pipWindow.addEventListener('pagehide', () => {
+          frame.style.width = ''; frame.style.height = '';
+          holder.parentNode.insertBefore(frame, holder);
+          holder.remove();
+        });
+        return;
+      }
+      await frame.requestPictureInPicture();
+    } catch (_) {
+      alert('Miniplayer não abriu neste navegador. No Edge, passe o mouse sobre o vídeo e clique no ícone de miniplayer que aparece no topo, ou use o atalho Alt+P com o vídeo em foco.');
+    }
   });
 
   window.onYouTubeIframeAPIReady = function () {
