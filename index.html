@@ -76,7 +76,7 @@
     if (player && player.loadVideoById) player.loadVideoById(id);
     else {
       document.getElementById('frame').src =
-        'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&enablejsapi=1';
+        'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
       frameLoaded = true;
     }
     renderQueue();
@@ -120,16 +120,15 @@
         const pipWindow = await window.documentPictureInPicture.requestWindow({ width: 640, height: 380 });
         pipWindow.document.body.style.margin = '0';
         pipWindow.document.body.style.background = '#000';
-        const holder = document.createElement('div');
-        holder.id = 'pipHolder';
-        frame.parentNode.insertBefore(holder, frame);
-        pipWindow.document.body.appendChild(frame);
-        frame.style.width = '100vw'; frame.style.height = '100vh';
-        pipWindow.addEventListener('pagehide', () => {
-          frame.style.width = ''; frame.style.height = '';
-          holder.parentNode.insertBefore(frame, holder);
-          holder.remove();
-        });
+        const pipFrame = pipWindow.document.createElement('iframe');
+        pipFrame.src = 'https://www.youtube-nocookie.com/embed/' + currentId +
+          '?autoplay=1&rel=0&origin=' + encodeURIComponent(location.origin);
+        pipFrame.allow = 'autoplay; encrypted-media; picture-in-picture';
+        pipFrame.allowFullscreen = true;
+        pipFrame.referrerPolicy = 'strict-origin-when-cross-origin';
+        pipFrame.style.cssText = 'width:100vw;height:100vh;border:0';
+        pipWindow.document.body.appendChild(pipFrame);
+        if (player && player.pauseVideo) player.pauseVideo();
         return;
       }
       await frame.requestPictureInPicture();
