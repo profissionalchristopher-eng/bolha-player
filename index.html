@@ -42,7 +42,7 @@
         <option value="large">480p (bem leve)</option>
       </select>
     </label>
-    <button id="pip" class="ghost">Miniplayer (PiP)</button>
+    <button id="pip" class="ghost">Janela flutuante</button>
   </div>
   <p>Player da tua bolha: sem barra lateral, sem autoplay do algoritmo, sem home deles. A fila abaixo é a tua sessão — quem escolhe o próximo é você.</p>
   <div id="queue" class="queue"></div>
@@ -113,28 +113,15 @@
   document.getElementById('quality').addEventListener('change', (e) => {
     if (player && e.target.value && player.setPlaybackQuality) player.setPlaybackQuality(e.target.value);
   });
-  document.getElementById('pip').addEventListener('click', async () => {
-    const frame = document.getElementById('frame');
-    try {
-      if (window.documentPictureInPicture) {
-        const pipWindow = await window.documentPictureInPicture.requestWindow({ width: 640, height: 380 });
-        pipWindow.document.body.style.margin = '0';
-        pipWindow.document.body.style.background = '#000';
-        const pipFrame = pipWindow.document.createElement('iframe');
-        pipFrame.src = 'https://www.youtube-nocookie.com/embed/' + currentId +
-          '?autoplay=1&rel=0&origin=' + encodeURIComponent(location.origin);
-        pipFrame.allow = 'autoplay; encrypted-media; picture-in-picture';
-        pipFrame.allowFullscreen = true;
-        pipFrame.referrerPolicy = 'strict-origin-when-cross-origin';
-        pipFrame.style.cssText = 'width:100vw;height:100vh;border:0';
-        pipWindow.document.body.appendChild(pipFrame);
-        if (player && player.pauseVideo) player.pauseVideo();
-        return;
-      }
-      await frame.requestPictureInPicture();
-    } catch (_) {
-      alert('Miniplayer não abriu neste navegador. No Edge, passe o mouse sobre o vídeo e clique no ícone de miniplayer que aparece no topo, ou use o atalho Alt+P com o vídeo em foco.');
-    }
+  document.getElementById('pip').addEventListener('click', () => {
+    // Janela flutuante de verdade: página https normal em janela popup,
+    // onde o player embutido é aceito (a janela PiP do navegador perde
+    // a identificação do site e o YouTube devolve Erro 153).
+    const url = location.pathname + '?v=' + encodeURIComponent(currentId) +
+      '&t=' + encodeURIComponent(document.title) + '&mini=1';
+    const win = window.open(url, 'bolhaMiniplayer', 'popup=yes,width=760,height=500');
+    if (win) { if (player && player.pauseVideo) player.pauseVideo(); win.focus(); }
+    else alert('O navegador bloqueou a janela flutuante. Permita popups para este site e tente de novo.');
   });
 
   window.onYouTubeIframeAPIReady = function () {
