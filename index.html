@@ -51,6 +51,11 @@
 </div>
 <script>
   const q = new URLSearchParams(location.search);
+  if (q.has('embed')) {
+    const st2 = document.createElement('style');
+    st2.textContent = '#pip{display:none!important}';
+    document.head.appendChild(st2);
+  }
   if (q.has('mini')) {
     document.body.style.padding = '0';
     const st = document.createElement('style');
