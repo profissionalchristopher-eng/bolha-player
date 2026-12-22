@@ -129,7 +129,12 @@
     for (const item of visibleQueue()) {
       const b = document.createElement('button');
       b.className = 'item' + (item[0] === currentId ? ' current' : '');
-      b.textContent = item[1];
+      const img = document.createElement('img');
+      img.src = 'https://i.ytimg.com/vi/' + item[0] + '/hqdefault.jpg';
+      img.loading = 'lazy'; img.alt = '';
+      img.style.cssText = 'width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;display:block;margin-bottom:8px';
+      b.appendChild(img);
+      const span = document.createElement('span'); span.textContent = item[1]; b.appendChild(span);
       const s = document.createElement('small');
       s.textContent = (item[2] || '') + (item[3] ? ' · reserva do segmento' : '');
       b.appendChild(s);
