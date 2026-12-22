@@ -106,9 +106,7 @@
     } else {
       const wanted = desiredQuality();
       document.getElementById('frame').src =
-        'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&enablejsapi=1' +
-        (wanted ? '&vq=' + encodeURIComponent(wanted) : '') +
-        '&origin=' + encodeURIComponent(location.origin);
+        'https://www.youtube.com/embed/' + id + '?autoplay=1&rel=0&enablejsapi=1';
       frameLoaded = true;
     }
     renderQueue();
