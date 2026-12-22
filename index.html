@@ -47,7 +47,6 @@
   <p>Player da tua bolha: sem barra lateral, sem autoplay do algoritmo, sem home deles. A fila abaixo é a tua sessão — quem escolhe o próximo é você.</p>
   <div id="queue" class="queue"></div>
 </div>
-<script src="https://www.youtube.com/iframe_api"></script>
 <script>
   const q = new URLSearchParams(location.search);
   let queue = [];
@@ -120,27 +119,22 @@
   });
 
   window.onYouTubeIframeAPIReady = function () {
-    if (!currentId) return;
-    // Se o iframe já está tocando (fallback), só anexa a API sem recarregar
-    // o vídeo; senão, a API carrega o vídeo inicial uma única vez.
-    const opts = {
-      host: 'https://www.youtube-nocookie.com',
+    // Anexa a API ao iframe que já está tocando, sem recarregar o vídeo.
+    player = new YT.Player('frame', {
       events: { onStateChange: (e) => {
         if (e.data === YT.PlayerState.ENDED && document.getElementById('autoNext').checked) step(1);
       } }
-    };
-    if (!frameLoaded) { opts.videoId = currentId; opts.playerVars = { autoplay: 1, rel: 0 }; }
-    player = new YT.Player('frame', opts);
+    });
   };
   const start = queue.find(i => i[0] === currentId);
-  // Não carrega o iframe de imediato: espera a API (evita o vídeo reiniciar
-  // quando ela anexa). Se a API não vier em 2,5s, usa o embed direto.
   if (currentId) {
     if (start && start[2]) currentTheme = start[2];
-    document.getElementById('title').textContent = '🌙 ' + (q.get('t') || (start && start[1]) || 'Bolha Pessoal');
-    document.getElementById('external').href = 'https://www.youtube.com/watch?v=' + currentId;
-    renderQueue();
-    setTimeout(() => { if (!player && !frameLoaded) play(currentId, q.get('t') || (start && start[1]) || '', currentTheme); }, 2500);
+    // Toca de imediato pelo embed direto; a API entra depois só para
+    // detectar o fim do vídeo (auto-next), sem segurar o carregamento.
+    play(currentId, q.get('t') || (start && start[1]) || '', currentTheme);
+    const api = document.createElement('script');
+    api.src = 'https://www.youtube.com/iframe_api';
+    document.body.appendChild(api);
   }
 </script>
 </body>
