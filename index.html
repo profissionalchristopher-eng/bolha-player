@@ -160,8 +160,9 @@
       events: { onReady: (e) => { e.target.unMute(); e.target.setVolume(100); applyQuality(); e.target.playVideo(); },
         onError: (e) => {
           document.getElementById('title').textContent =
-            '🌙 Este canal bloqueou o player embutido — pulando pro próximo da fila…';
-          setTimeout(() => step(1), 2500);
+            '🌙 Canal bloqueou o embutido — abrindo no modo limpo da Bolha…';
+          if (window.parent !== window) window.parent.postMessage({ bolhaEmbedBlocked: currentId }, '*');
+          else setTimeout(() => step(1), 2500);
         },
         onStateChange: (e) => {
         // O YouTube pode voltar pra automática ao trocar de vídeo;
