@@ -12,6 +12,15 @@
   a{color:#f5c542;font-size:13px}
   iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#000}
   p{color:#999;font-size:13px}
+  .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0}
+  button{background:#f5c542;color:#111;border:0;border-radius:999px;padding:10px 18px;font-weight:600;cursor:pointer}
+  button.ghost{background:#26262c;color:#f1f1f1}
+  label{font-size:13px;color:#ccc}
+  .queue{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:10px}
+  .item{background:#17171c;border:1px solid #26262c;border-radius:12px;padding:12px;cursor:pointer;text-align:left;color:#f1f1f1;font-weight:400}
+  .item:hover{border-color:#f5c542}
+  .item.current{border-color:#f5c542;background:#201c10}
+  .item small{color:#999;display:block;margin-top:5px}
 </style>
 </head>
 <body>
@@ -21,18 +30,80 @@
     <span><a id="external" href="#" target="_blank" rel="noopener">abrir no YouTube</a></span>
   </header>
   <iframe id="frame" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
-  <p>Player da tua bolha: sem barra lateral, sem autoplay do algoritmo, sem home deles. Feche a aba e volte pra tua sessão.</p>
+  <div class="bar">
+    <button id="prev" class="ghost">← Anterior</button>
+    <button id="next">Próximo da sessão →</button>
+    <label><input type="checkbox" id="sameTheme" checked> só do mesmo segmento</label>
+    <label><input type="checkbox" id="autoNext"> tocar o próximo sozinho ao acabar</label>
+  </div>
+  <p>Player da tua bolha: sem barra lateral, sem autoplay do algoritmo, sem home deles. A fila abaixo é a tua sessão — quem escolhe o próximo é você.</p>
+  <div id="queue" class="queue"></div>
 </div>
+<script src="https://www.youtube.com/iframe_api"></script>
 <script>
   const q = new URLSearchParams(location.search);
-  const v = (q.get('v') || '').replace(/[^A-Za-z0-9_-]/g, '');
-  const t = q.get('t') || '';
-  if (t) { document.getElementById('title').textContent = '🌙 ' + t; document.title = t; }
-  if (v) {
-    document.getElementById('frame').src =
-      'https://www.youtube-nocookie.com/embed/' + v + '?autoplay=1&rel=0';
-    document.getElementById('external').href = 'https://www.youtube.com/watch?v=' + v;
+  let queue = [];
+  try {
+    const raw = q.get('q') || '';
+    if (raw) queue = JSON.parse(decodeURIComponent(escape(atob(raw.replace(/-/g,'+').replace(/_/g,'/')))));
+  } catch (_) {}
+  let currentId = (q.get('v') || '').replace(/[^A-Za-z0-9_-]/g, '');
+  const theme = q.get('theme') || '';
+  let player = null;
+
+  function visibleQueue() {
+    if (!document.getElementById('sameTheme').checked || !theme) return queue;
+    const same = queue.filter(i => i[2] === theme);
+    return same.length ? same : queue;
   }
+  function play(id, title) {
+    currentId = id;
+    document.getElementById('title').textContent = '🌙 ' + (title || 'Bolha Pessoal');
+    document.title = title || 'Bolha Pessoal — Player';
+    document.getElementById('external').href = 'https://www.youtube.com/watch?v=' + id;
+    if (player && player.loadVideoById) player.loadVideoById(id);
+    else document.getElementById('frame').src =
+      'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&enablejsapi=1';
+    renderQueue();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function step(dir) {
+    const list = visibleQueue();
+    const idx = list.findIndex(i => i[0] === currentId);
+    const next = list[(idx + dir + list.length) % list.length];
+    if (next) play(next[0], next[1]);
+  }
+  function renderQueue() {
+    const el = document.getElementById('queue');
+    el.innerHTML = '';
+    for (const item of visibleQueue()) {
+      const b = document.createElement('button');
+      b.className = 'item' + (item[0] === currentId ? ' current' : '');
+      b.textContent = item[1];
+      const s = document.createElement('small');
+      s.textContent = item[2] || '';
+      b.appendChild(s);
+      b.addEventListener('click', () => play(item[0], item[1]));
+      el.appendChild(b);
+    }
+  }
+  document.getElementById('next').addEventListener('click', () => step(1));
+  document.getElementById('prev').addEventListener('click', () => step(-1));
+  document.getElementById('sameTheme').addEventListener('change', renderQueue);
+
+  window.onYouTubeIframeAPIReady = function () {
+    if (!currentId) return;
+    player = new YT.Player('frame', {
+      videoId: currentId,
+      host: 'https://www.youtube-nocookie.com',
+      playerVars: { autoplay: 1, rel: 0 },
+      events: { onStateChange: (e) => {
+        if (e.data === YT.PlayerState.ENDED && document.getElementById('autoNext').checked) step(1);
+      } }
+    });
+  };
+  const start = queue.find(i => i[0] === currentId);
+  play(currentId, q.get('t') || (start && start[1]) || '');
 </script>
 </body>
 </html>
