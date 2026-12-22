@@ -44,7 +44,7 @@
         <option value="large">480p (bem leve)</option>
       </select>
     </label>
-    <button id="pip" class="ghost">Janela flutuante</button>
+    <button id="pip" class="ghost">Miniplayer (só o vídeo)</button>
   </div>
   <p>Player da tua bolha: sem barra lateral, sem autoplay do algoritmo, sem home deles. A fila abaixo é a tua sessão — quem escolhe o próximo é você.</p>
   <div id="queue" class="queue"></div>
@@ -148,14 +148,10 @@
     applyQuality();
   });
   document.getElementById('pip').addEventListener('click', () => {
-    // Janela flutuante de verdade: página https normal em janela popup,
-    // onde o player embutido é aceito (a janela PiP do navegador perde
-    // a identificação do site e o YouTube devolve Erro 153).
-    const url = location.pathname + '?v=' + encodeURIComponent(currentId) +
-      '&t=' + encodeURIComponent(document.title) + '&mini=1';
-    const win = window.open(url, 'bolhaMiniplayer', 'popup=yes,width=760,height=500');
-    if (win) { if (player && player.pauseVideo) player.pauseVideo(); win.focus(); }
-    else alert('O navegador bloqueou a janela flutuante. Permita popups para este site e tente de novo.');
+    // Pede o miniplayer nativo (só o vídeo) para a extensão da Bolha,
+    // que roda dentro do player embutido e pode chamar o PiP de verdade.
+    const frame = document.getElementById('frame');
+    if (frame && frame.contentWindow) frame.contentWindow.postMessage({ bolhaPip: true }, '*');
   });
 
   window.onYouTubeIframeAPIReady = function () {
