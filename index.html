@@ -49,6 +49,12 @@
 </div>
 <script>
   const q = new URLSearchParams(location.search);
+  if (q.has('mini')) {
+    document.body.style.padding = '0';
+    const st = document.createElement('style');
+    st.textContent = 'header,.bar,p,#queue{display:none!important}.wrap{max-width:none}iframe{height:100vh;aspect-ratio:auto;border-radius:0}';
+    document.head.appendChild(st);
+  }
   let queue = [];
   try {
     const raw = q.get('q') || '';
