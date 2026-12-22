@@ -140,7 +140,7 @@
   window.onYouTubeIframeAPIReady = function () {
     // Anexa a API ao iframe que já está tocando, sem recarregar o vídeo.
     player = new YT.Player('frame', {
-      events: { onReady: (e) => { e.target.unMute(); e.target.setVolume(100); e.target.playVideo(); },
+      events: { onReady: (e) => { e.target.unMute(); e.target.setVolume(100); if (e.target.setPlaybackQuality) e.target.setPlaybackQuality('hd720'); e.target.playVideo(); },
         onStateChange: (e) => {
         if (e.data === YT.PlayerState.ENDED && document.getElementById('autoNext').checked) step(1);
       } }
