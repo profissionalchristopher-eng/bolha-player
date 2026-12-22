@@ -1,0 +1,11 @@
+{
+  "name": "Bolha Pessoal",
+  "short_name": "Bolha",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0f0f12",
+  "theme_color": "#0f0f12",
+  "icons": [
+    { "src": "icon.png", "sizes": "128x128", "type": "image/png", "purpose": "any" }
+  ]
+}
