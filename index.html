@@ -35,6 +35,14 @@
     <button id="next">Próximo da sessão →</button>
     <label><input type="checkbox" id="sameTheme" checked> só do mesmo segmento</label>
     <label><input type="checkbox" id="autoNext"> tocar o próximo sozinho ao acabar</label>
+    <label>Qualidade
+      <select id="quality">
+        <option value="">Automática</option>
+        <option value="hd720">720p (leve)</option>
+        <option value="large">480p (bem leve)</option>
+      </select>
+    </label>
+    <button id="pip" class="ghost">Miniplayer (PiP)</button>
   </div>
   <p>Player da tua bolha: sem barra lateral, sem autoplay do algoritmo, sem home deles. A fila abaixo é a tua sessão — quem escolhe o próximo é você.</p>
   <div id="queue" class="queue"></div>
@@ -48,30 +56,43 @@
     if (raw) queue = JSON.parse(decodeURIComponent(escape(atob(raw.replace(/-/g,'+').replace(/_/g,'/')))));
   } catch (_) {}
   let currentId = (q.get('v') || '').replace(/[^A-Za-z0-9_-]/g, '');
-  const theme = q.get('theme') || '';
+  // O segmento acompanha o vídeo atual: clicar num vídeo de outro tema
+  // muda o filtro "só do mesmo segmento" para o tema dele.
+  let currentTheme = q.get('theme') || '';
   let player = null;
+  let frameLoaded = false;
 
   function visibleQueue() {
-    if (!document.getElementById('sameTheme').checked || !theme) return queue;
-    const same = queue.filter(i => i[2] === theme);
+    if (!document.getElementById('sameTheme').checked || !currentTheme) return queue;
+    const same = queue.filter(i => i[2] === currentTheme);
     return same.length ? same : queue;
   }
-  function play(id, title) {
+  function play(id, title, themeName) {
+    if (!id) return;
     currentId = id;
+    if (themeName) currentTheme = themeName;
     document.getElementById('title').textContent = '🌙 ' + (title || 'Bolha Pessoal');
     document.title = title || 'Bolha Pessoal — Player';
     document.getElementById('external').href = 'https://www.youtube.com/watch?v=' + id;
     if (player && player.loadVideoById) player.loadVideoById(id);
-    else document.getElementById('frame').src =
-      'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&enablejsapi=1';
+    else {
+      document.getElementById('frame').src =
+        'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&enablejsapi=1';
+      frameLoaded = true;
+    }
     renderQueue();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   function step(dir) {
     const list = visibleQueue();
+    if (!list.length) return;
     const idx = list.findIndex(i => i[0] === currentId);
-    const next = list[(idx + dir + list.length) % list.length];
-    if (next) play(next[0], next[1]);
+    // Sessão finita: no fim da fila, para — não volta pro começo em loop.
+    const next = idx === -1 ? list[0] : list[idx + dir];
+    if (next) play(next[0], next[1], next[2]);
+    else document.getElementById('title').textContent =
+      dir > 0 ? '🌙 Fim da sessão — volta pra tua Home pra montar outra'
+              : '🌙 Esse já é o primeiro da sessão';
   }
   function renderQueue() {
     const el = document.getElementById('queue');
@@ -81,29 +102,46 @@
       b.className = 'item' + (item[0] === currentId ? ' current' : '');
       b.textContent = item[1];
       const s = document.createElement('small');
-      s.textContent = item[2] || '';
+      s.textContent = (item[2] || '') + (item[3] ? ' · reserva do segmento' : '');
       b.appendChild(s);
-      b.addEventListener('click', () => play(item[0], item[1]));
+      b.addEventListener('click', () => play(item[0], item[1], item[2]));
       el.appendChild(b);
     }
   }
   document.getElementById('next').addEventListener('click', () => step(1));
   document.getElementById('prev').addEventListener('click', () => step(-1));
   document.getElementById('sameTheme').addEventListener('change', renderQueue);
+  document.getElementById('quality').addEventListener('change', (e) => {
+    if (player && e.target.value && player.setPlaybackQuality) player.setPlaybackQuality(e.target.value);
+  });
+  document.getElementById('pip').addEventListener('click', async () => {
+    try { await document.getElementById('frame').requestPictureInPicture(); }
+    catch (_) { alert('O navegador não deixou abrir o miniplayer daqui. Clique com o botão direito duas vezes no vídeo e escolha Miniplayer/Picture-in-picture.'); }
+  });
 
   window.onYouTubeIframeAPIReady = function () {
     if (!currentId) return;
-    player = new YT.Player('frame', {
-      videoId: currentId,
+    // Se o iframe já está tocando (fallback), só anexa a API sem recarregar
+    // o vídeo; senão, a API carrega o vídeo inicial uma única vez.
+    const opts = {
       host: 'https://www.youtube-nocookie.com',
-      playerVars: { autoplay: 1, rel: 0 },
       events: { onStateChange: (e) => {
         if (e.data === YT.PlayerState.ENDED && document.getElementById('autoNext').checked) step(1);
       } }
-    });
+    };
+    if (!frameLoaded) { opts.videoId = currentId; opts.playerVars = { autoplay: 1, rel: 0 }; }
+    player = new YT.Player('frame', opts);
   };
   const start = queue.find(i => i[0] === currentId);
-  play(currentId, q.get('t') || (start && start[1]) || '');
+  // Não carrega o iframe de imediato: espera a API (evita o vídeo reiniciar
+  // quando ela anexa). Se a API não vier em 2,5s, usa o embed direto.
+  if (currentId) {
+    if (start && start[2]) currentTheme = start[2];
+    document.getElementById('title').textContent = '🌙 ' + (q.get('t') || (start && start[1]) || 'Bolha Pessoal');
+    document.getElementById('external').href = 'https://www.youtube.com/watch?v=' + currentId;
+    renderQueue();
+    setTimeout(() => { if (!player && !frameLoaded) play(currentId, q.get('t') || (start && start[1]) || '', currentTheme); }, 2500);
+  }
 </script>
 </body>
 </html>
